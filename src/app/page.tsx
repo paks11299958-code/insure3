@@ -1,5 +1,6 @@
 'use client'
 import { useState, useRef, useCallback } from 'react'
+import { Bell } from 'lucide-react'
 
 interface Duplicate {
   item: string; policies: string; coverageA: string; coverageB: string
@@ -10,7 +11,7 @@ interface AnalysisResult {
   duplicates: Duplicate[]; aiSummary: string; recommendation: string; disclaimer: string
 }
 interface UploadedFile { file: File; name: string; size: number }
-interface UserInfo { gender: string; job: string; health: string; purpose: string; budget: string }
+interface UserInfo { title: string; gender: string; age: string; job: string; health: string; purpose: string; budget: string }
 
 const STEPS = ['파일 변환 중...', 'AI가 문서를 읽는 중...', '보장 항목 추출 중...', '중복 패턴 분석 중...', '보고서 생성 중...']
 
@@ -50,23 +51,30 @@ export default function Home() {
   const [result, setResult] = useState<AnalysisResult | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const ivRef = useRef<ReturnType<typeof setInterval> | null>(null)
-  const [userInfo, setUserInfo] = useState<UserInfo>({ gender: '', job: '', health: '', purpose: '', budget: '' })
+  const [userInfo, setUserInfo] = useState<UserInfo>({ title: '', gender: '', age: '', job: '', health: '', purpose: '', budget: '' })
   const [showEmptyWarning, setShowEmptyWarning] = useState(false)
   const [emptyFields, setEmptyFields] = useState<string[]>([])
+  const titleRef = useRef<HTMLInputElement>(null)
   const genderRef = useRef<HTMLInputElement>(null)
+  const ageRef = useRef<HTMLInputElement>(null)
   const jobRef = useRef<HTMLInputElement>(null)
   const healthRef = useRef<HTMLInputElement>(null)
-  const purposeRef = useRef<HTMLTextAreaElement>(null)
+  const purposeRef = useRef<HTMLInputElement>(null)
   const budgetRef = useRef<HTMLInputElement>(null)
+  const [autoPurpose, setAutoPurpose] = useState(false)
+  const [autoTitle, setAutoTitle] = useState(false)
+
+  const MAX_FILES = 5
 
   const addFiles = useCallback((list: FileList | File[]) => {
     setFiles(prev => {
       const names = new Set(prev.map(f => f.name))
-      return [...prev, ...Array.from(list).filter(f => !names.has(f.name)).map(f => ({ file: f, name: f.name, size: f.size }))]
+      const newFiles = Array.from(list).filter(f => !names.has(f.name)).map(f => ({ file: f, name: f.name, size: f.size }))
+      return [...prev, ...newFiles].slice(0, MAX_FILES)
     })
   }, [])
 
-  const FIELD_LABELS: Record<keyof UserInfo, string> = { gender: '성별/연령', job: '직업', health: '건강', purpose: '목적', budget: '예산' }
+  const FIELD_LABELS: Record<keyof UserInfo, string> = { title: '제목', gender: '성별', age: '연령', job: '직업', health: '건강', purpose: '목적', budget: '예산' }
 
   const handleAnalyzeClick = () => {
     const empty = (Object.keys(userInfo) as (keyof UserInfo)[]).filter(k => !userInfo[k].trim())
@@ -80,11 +88,13 @@ export default function Home() {
     setShowEmptyWarning(false)
     const first = emptyFields[0] as keyof UserInfo
     setTimeout(() => {
-      if (first === 'gender') genderRef.current?.focus()
+      if (first === 'title') titleRef.current?.focus()
+      else if (first === 'gender') genderRef.current?.focus()
+      else if (first === 'age') ageRef.current?.focus()
       else if (first === 'job') jobRef.current?.focus()
       else if (first === 'health') healthRef.current?.focus()
-      else if (first === 'purpose') purposeRef.current?.focus()
       else if (first === 'budget') budgetRef.current?.focus()
+      else if (first === 'purpose') purposeRef.current?.focus()
     }, 50)
   }
 
@@ -246,9 +256,9 @@ export default function Home() {
 
         {/* Header */}
         <header className="text-center mb-10">
-          <div className="inline-flex items-center gap-2 bg-[#d4b483]/[0.08] border border-[#d4b483]/25 rounded-full px-4 py-1.5 text-[11px] text-[#d4b483] tracking-widest mb-5">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#d4b483] animate-pulse" />
-            AI 보험 중복 분석기
+          <div className="inline-flex items-center gap-2.5 bg-[#d4b483]/[0.08] border border-[#d4b483]/25 rounded-full px-5 py-2 text-[17px] text-[#d4b483] tracking-widest mb-5">
+            <Bell className="animate-bounce text-red-500 fill-red-500" size={20} />
+            AI인공지능 중복 보험 분석 및 맞춤 컨설팅
           </div>
           <h1 className="font-['DM_Serif_Display',serif] text-[clamp(1.9rem,5vw,2.6rem)] font-normal text-[#f0ebe0] leading-tight mb-3">
             보험 <em className="text-[#d4b483] not-italic">중복보장</em><br />자동 분석 시스템
@@ -265,41 +275,81 @@ export default function Home() {
 
         {/* User Info Form */}
         <section className="bg-white/[0.03] border border-[#d4b483]/20 rounded-2xl p-5 mb-4">
-          <p className="text-sm font-medium text-[#d4b483] mb-4">
-            사용자 기본 정보
-            <span className="text-xs text-[#7a7060] font-normal"> (AI가 더욱 자세한 분석을 할 수 있습니다.)</span>
-          </p>
+          <div className="mb-4">
+            <p className="text-sm font-medium text-[#d4b483]">사용자 기본 정보</p>
+            <p className="text-xs text-blue-400 font-normal mt-0.5">(AI가 더욱 자세한 분석을 할 수 있습니다.)</p>
+          </div>
+          <div className="flex flex-col gap-1.5 mb-3">
+            <div className="flex items-center gap-4">
+              <label className="text-xs text-[#d4b483] font-medium tracking-wide">제목</label>
+              <label className="flex items-center gap-1.5 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={autoTitle}
+                  onChange={e => {
+                    setAutoTitle(e.target.checked)
+                    setUserInfo(p => ({...p, title: e.target.checked ? '내보험 컨설팅' : ''}))
+                  }}
+                  className="w-3 h-3 accent-[#d4b483] cursor-pointer"
+                />
+                <span className="text-xs text-[#d4b483]">문구자동</span>
+              </label>
+            </div>
+            <input ref={titleRef} className={inputCls} value={userInfo.title}
+              onChange={e => { setAutoTitle(false); setUserInfo(p => ({...p, title: e.target.value})) }}
+              placeholder="예: 내보험 컨설팅" />
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs text-[#7a7060] font-medium tracking-wide">성별/연령</label>
+              <label className="text-xs text-[#d4b483] font-medium tracking-wide">성별</label>
               <input ref={genderRef} className={inputCls} value={userInfo.gender}
                 onChange={e => setUserInfo(p => ({...p, gender: e.target.value}))}
-                placeholder="예: 남성 / 1973년생" />
+                placeholder="예: 남성" />
             </div>
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs text-[#7a7060] font-medium tracking-wide">직업</label>
+              <label className="text-xs text-[#d4b483] font-medium tracking-wide">연령</label>
+              <input ref={ageRef} className={inputCls} value={userInfo.age}
+                onChange={e => setUserInfo(p => ({...p, age: e.target.value}))}
+                placeholder="예: 1973년생 (만 51세)" />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs text-[#d4b483] font-medium tracking-wide">직업</label>
               <input ref={jobRef} className={inputCls} value={userInfo.job}
                 onChange={e => setUserInfo(p => ({...p, job: e.target.value}))}
                 placeholder="예: IT 기업 대표 (사무직)" />
             </div>
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs text-[#7a7060] font-medium tracking-wide">건강</label>
+              <label className="text-xs text-[#d4b483] font-medium tracking-wide">건강</label>
               <input ref={healthRef} className={inputCls} value={userInfo.health}
                 onChange={e => setUserInfo(p => ({...p, health: e.target.value}))}
                 placeholder="예: 고혈압 약 복용 중 (5년 내 수술 없음)" />
             </div>
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs text-[#7a7060] font-medium tracking-wide">예산</label>
+              <label className="text-xs text-[#d4b483] font-medium tracking-wide">예산</label>
               <input ref={budgetRef} className={inputCls} value={userInfo.budget}
                 onChange={e => setUserInfo(p => ({...p, budget: e.target.value}))}
                 placeholder="예: 월 15만 원 내외" />
             </div>
-            <div className="flex flex-col gap-1.5 sm:col-span-2">
-              <label className="text-xs text-[#7a7060] font-medium tracking-wide">목적</label>
-              <textarea ref={purposeRef} className={`${inputCls} resize-none`} rows={2}
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center gap-4">
+                <label className="text-xs text-[#d4b483] font-medium tracking-wide">목적</label>
+                <label className="flex items-center gap-1.5 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={autoPurpose}
+                    onChange={e => {
+                      setAutoPurpose(e.target.checked)
+                      setUserInfo(p => ({...p, purpose: e.target.checked ? '중복 보장제거 및 컨설팅' : ''}))
+                    }}
+                    className="w-3 h-3 accent-[#d4b483] cursor-pointer"
+                  />
+                  <span className="text-xs text-[#d4b483]">문구자동</span>
+                </label>
+              </div>
+              <input ref={purposeRef} className={inputCls}
                 value={userInfo.purpose}
-                onChange={e => setUserInfo(p => ({...p, purpose: e.target.value}))}
-                placeholder="예: 중복 보장제거, 갱신형 특약 정리 및 뇌/심장 진단비 보강" />
+                onChange={e => { setAutoPurpose(false); setUserInfo(p => ({...p, purpose: e.target.value})) }}
+                placeholder="예: 중복 보장제거 및 컨설팅" />
             </div>
           </div>
         </section>
@@ -316,7 +366,8 @@ export default function Home() {
             className="hidden" onChange={e=>e.target.files&&addFiles(e.target.files)} />
           <div className="w-14 h-14 rounded-2xl bg-[#d4b483]/[0.08] border border-[#d4b483]/20 flex items-center justify-center text-2xl mx-auto mb-4">📋</div>
           <p className="text-base font-medium text-[#d9cfc0] mb-1.5">보험 문서를 드래그하거나 클릭하여 업로드</p>
-          <p className="text-xs text-[#7a7060]">PDF · JPG · PNG · TXT · DOCX 지원 &nbsp;·&nbsp; 여러 파일 동시 업로드</p>
+          <p className="text-xs text-[#7a7060]">PDF · JPG · PNG · TXT · DOCX 지원 &nbsp;·&nbsp; 최대 5개 파일</p>
+          <p className="text-xs text-[#d4b483]/60 mt-1">※ 첨부파일은 최대 5개까지 업로드 가능합니다</p>
         </div>
 
         {/* File List */}
